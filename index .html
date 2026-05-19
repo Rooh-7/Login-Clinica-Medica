@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel da Clínica</title>
+
+<style>
+:root {
+    --primary: #2563eb;
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --text: #1e293b;
+}
+
+body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 2rem;
+    display: flex;
+    justify-content: center;
+}
+
+.container {
+    background: var(--surface);
+    padding: 2rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+    max-width: 700px;
+    width: 100%;
+}
+
+h1 {
+    margin-top: 0;
+    color: var(--primary);
+}
+
+.section {
+    margin-bottom: 25px;
+}
+
+input {
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #94a3b8;
+    width: 100%;
+}
+
+.row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+button {
+    background-color: var(--primary);
+    color: white;
+    border: none;
+    padding: 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+button:hover {
+    opacity: 0.9;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+#desafio-btn {
+    grid-column: span 2;
+    background: #059669;
+    padding: 14px;
+}
+
+.resultado {
+    background: #f1f5f9;
+    padding: 15px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    min-height: 120px;
+    white-space: pre-wrap;
+    font-family: monospace;
+}
+
+/* Adicionais para cards de pacientes  */
+.hidden { display: none !important; }
+        .paciente-card { 
+            display: flex; justify-content: space-between; 
+            padding: 10px; border-bottom: 1px solid #ddd; align-items: center;
+        }
+        .btn-delete { background-color: #dc2626; margin-left: 5px; }
+        .btn-edit { background-color: #059669; }
+
+/* Tela de login ficar separada visualmente */
+#login-section {
+    margin-bottom: 25px;
+    padding: 15px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #f1f5f9;
+}
+
+/* Gestão de pacientes */
+#gestao-section {
+    margin-bottom: 25px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- LOGIN -->
+<!-- Tela de login:O usuário precisa logar com usuário e senha.
+     Quando fizer login com sucesso, ela some e o dashboard aparece. -->
+<div id="login-section" class="section">
+    <h3>🔐 Login</h3>
+    <div class="row">
+        
+        <input type="text" id="user" placeholder="Usuário">
+        <input type="password" id="pass" placeholder="Senha">
+        <button onclick="realizarLogin()">Entrar</button>
+    </div>
+</div>
+
+<!-- DASHBOARD -->
+<!-- Só aparece depois do login. -->
+<div id="dashboard-section" class="hidden">
+    <h1>Dashboard Clínica</h1>
+    <!-- Botão de sair: apaga o token e recarrega a página -->
+    <button onclick="logout()" style="background-color: #64748b; margin-bottom: 15px;">Sair</button>
+</div>
+
+<!-- REGISTRO -->
+<div id="registro-section" class="section">
+    <h3>🩺 Novo Atendimento</h3>
+    <div class="row">
+        <input type="text" id="nome" placeholder="Nome do paciente">
+        <input type="text" id="sintoma" placeholder="Sintoma">
+        <button onclick="registrarAtendimento()">Salvar Atendimento</button>
+    </div>
+</div>
+
+<!-- GESTÃO DE PACIENTES -->
+<!-- Onde o PUT e DELETE funcionam visualmente. -->
+<div id="gestao-section" class="section">
+    <h3>👥 Gestão de Pacientes</h3>
+    <!-- Botão que a lista do banco e mostrar na tela -->
+    <button onclick="listarPacientesParaGestao()" style="margin-bottom: 10px;">Carregar Pacientes</button>
+    <!-- Os cards de cada paciente vão aparecer dinamicamente -->
+    <div id="lista-gestao"></div>
+</div>
+
+<!-- CONSULTAS -->
+<div class="section">
+    <h3>📊 Consultas</h3>
+    <div class="grid">
+        <button onclick="fetchData('etapa6')">JOIN Básico</button>
+        <button onclick="fetchData('etapa7')">JOIN Completo</button>
+        <button onclick="fetchData('etapa8')">Pacientes com Febre</button>
+        <button onclick="fetchData('etapa9')">Total por Paciente</button>
+        <button id="desafio-btn" onclick="fetchData('etapa10')">
+            🚀 Sintoma Mais Frequente
+        </button>
+    </div>
+</div>
+
+<!-- RESULTADO -->
+<div class="section">
+    <h3>Resultado</h3>
+    <div id="resultado" class="resultado">Aguardando ação...</div>
+</div>
+
+</div>
+
+<script>
+const API_URL = 'http://localhost:3000/api';
+let TOKEN = localStorage.getItem('token') || ""; 
+
+// Se já tiver token salvo no navegador, já entra direto no dashboard
+if (TOKEN) carregarInterfaceLogada();
+
+// Login do usuário, senha e token JWT
+async function realizarLogin() {
+    const username = document.getElementById('user').value;
+    const password = document.getElementById('pass').value;
+
+    const res = await fetch(`${API_URL}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+
+    if (data.token) {
+        TOKEN = data.token;
+        localStorage.setItem('token', TOKEN); // Salva o crachá no navegador
+        carregarInterfaceLogada();
+    } else {
+        alert("Falha no login!");
+    }
+}
+
+// Esconde a tela de login e mostra o dashboard
+function carregarInterfaceLogada() {
+    document.getElementById('login-section').classList.add('hidden');
+    document.getElementById('dashboard-section').classList.remove('hidden');
+}
+
+// Apaga o token e recarrega a página, voltando pra tela de login
+function logout() {
+    localStorage.removeItem('token');
+    location.reload();
+}
+
+// Busca todos os pacientes do banco (GET na etapa5) e monta os cards na tela
+async function listarPacientesParaGestao() {
+    const res = await fetch(`${API_URL}/etapa5`, {
+        headers: { 'Authorization': `Bearer ${TOKEN}` } 
+    });
+    const data = await res.json();
+    const listDiv = document.getElementById('lista-gestao');
+    listDiv.innerHTML = "";
+
+    // Criando um card com input e botões para cada paciente
+    data.pacientes.forEach(p => {
+        listDiv.innerHTML += `
+            <div class="paciente-card">
+                <!-- Caixa de texto já preenchida com o nome atual do paciente -->
+                <input type="text" id="input-edit-${p.id}" value="${p.nome}" style="width: 60%">
+                <div>
+                    <!-- Botão salvar chama atualizarNome passando o id do paciente -->
+                    <button class="btn-edit" onclick="atualizarNome(${p.id})">Salvar</button>
+                    <!-- Botão excluir chama deletarPaciente passando o id -->
+                    <button class="btn-delete" onclick="deletarPaciente(${p.id})">Excluir</button>
+                </div>
+            </div>`;
+    });
+}  /* Exclusão de pacientes */
+
+// GET
+async function fetchData(endpoint) {
+    const box = document.getElementById('resultado');
+    box.innerHTML = "Carregando...";
+
+    try {
+        const response = await fetch(`${API_URL}/${endpoint}`, {
+            headers: { 'Authorization': `Bearer ${TOKEN}` }
+        });
+        const data = await response.json();
+
+        if (endpoint === 'etapa10') {
+            box.innerHTML = 
+`🏆 Sintoma mais frequente: ${data.descricao}
+📊 Frequência: ${data.frequencia}`;
+        } else {
+            box.innerHTML = JSON.stringify(data, null, 2);
+        }
+
+    } catch (error) {
+        box.innerHTML = "Erro ao conectar com a API.";
+    }
+}
+
+// POST
+async function registrarAtendimento() {
+    const nome = document.getElementById('nome').value;
+    const sintoma = document.getElementById('sintoma').value;
+    const box = document.getElementById('resultado');
+
+    if (!nome || !sintoma) {
+        box.innerHTML = "Preencha nome e sintoma!";
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API_URL}/atendimento`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${TOKEN}`
+            },
+            body: JSON.stringify({ nome, sintoma })
+        });
+
+        const data = await response.json();
+
+        box.innerHTML = 
+`✅ ${data.message}
+Paciente: ${data.paciente}
+Sintoma: ${data.sintoma}`
+
+    } catch (error) {
+        box.innerHTML = "Erro ao salvar atendimento.";
+    }
+}
+
+
+// ATUALIZAR (PUT) (ADICIONADO)
+// Pega o valor que está na caixa de texto e manda pro servidor atualizar
+async function atualizarNome(id) {
+    const novoNome = document.getElementById(`input-edit-${id}`).value;
+    const res = await fetch(`${API_URL}/atendimento/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${TOKEN}` },
+        body: JSON.stringify({ nome: novoNome })
+    });
+    if (res.ok) alert("Nome alterado!");
+}
+
+// DELETAR (DELETE) (ADICIONADO)
+// Pede confirmação antes de excluir, depois recarrega a lista
+async function deletarPaciente(id) {
+    if (!confirm("Deseja realmente excluir?")) return;
+    const res = await fetch(`${API_URL}/atendimento/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${TOKEN}` } // corrigido: adicionei Bearer que faltava
+    });
+    if (res.ok) listarPacientesParaGestao(); // atualiza a lista depois de excluir
+}
+</script>
+
+</body>
+</html>
